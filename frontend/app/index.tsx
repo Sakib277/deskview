@@ -156,11 +156,32 @@ export default function DeskBrowse() {
   try { delete window.orientation; } catch(e) {}
 
   // Screen dimensions (JS layer - native layer handles CSS)
+  // Window dimensions
   try { Object.defineProperty(window, 'innerWidth',  { get: () => 1920, configurable: false }); } catch(e) {}
   try { Object.defineProperty(window, 'innerHeight', { get: () => 1080, configurable: false }); } catch(e) {}
-  try { Object.defineProperty(screen,  'width',      { get: () => 1920, configurable: false }); } catch(e) {}
-  try { Object.defineProperty(screen,  'height',     { get: () => 1080, configurable: false }); } catch(e) {}
-  try { Object.defineProperty(window,  'devicePixelRatio', { get: () => 1, configurable: false }); } catch(e) {}
+  try { Object.defineProperty(window, 'outerWidth',  { get: () => 1920, configurable: false }); } catch(e) {}
+  try { Object.defineProperty(window, 'outerHeight', { get: () => 1080, configurable: false }); } catch(e) {}
+  
+  // Screen dimensions - ALL properties
+  try { Object.defineProperty(screen, 'width',       { get: () => 1920, configurable: false }); } catch(e) {}
+  try { Object.defineProperty(screen, 'height',      { get: () => 1080, configurable: false }); } catch(e) {}
+  try { Object.defineProperty(screen, 'availWidth',  { get: () => 1920, configurable: false }); } catch(e) {}
+  try { Object.defineProperty(screen, 'availHeight', { get: () => 1040, configurable: false }); } catch(e) {}
+  try { Object.defineProperty(screen, 'colorDepth',  { get: () => 24, configurable: false }); } catch(e) {}
+  try { Object.defineProperty(screen, 'pixelDepth',  { get: () => 24, configurable: false }); } catch(e) {}
+  
+  // Visual Viewport API
+  if (window.visualViewport) {
+    try { Object.defineProperty(window.visualViewport, 'width',  { get: () => 1920, configurable: false }); } catch(e) {}
+    try { Object.defineProperty(window.visualViewport, 'height', { get: () => 1080, configurable: false }); } catch(e) {}
+    try { Object.defineProperty(window.visualViewport, 'scale',  { get: () => 1, configurable: false }); } catch(e) {}
+  }
+  
+  // Device pixel ratio
+  try { Object.defineProperty(window, 'devicePixelRatio', { get: () => 1, configurable: false }); } catch(e) {}
+  
+  // Prevent resize events that might re-check dimensions
+  window.addEventListener('resize', function(e) { e.stopImmediatePropagation(); }, true);
 
   // matchMedia (for React hooks that call this in JS)
   var _mq = window.matchMedia.bind(window);
@@ -210,17 +231,34 @@ export default function DeskBrowse() {
   const debugScript = `
 (function() {
   var r = {
+    '=== WINDOW ===': '---',
     'window.innerWidth': window.innerWidth,
+    'window.innerHeight': window.innerHeight,
+    'window.outerWidth': window.outerWidth,
+    'window.outerHeight': window.outerHeight,
+    '=== SCREEN ===': '---',
     'screen.width': screen.width,
-    'navigator.userAgent': navigator.userAgent.substring(0,60),
-    'maxTouchPoints': navigator.maxTouchPoints,
-    'devicePixelRatio': window.devicePixelRatio,
+    'screen.height': screen.height,
+    'screen.availWidth': screen.availWidth,
+    'screen.availHeight': screen.availHeight,
+    '=== MEDIA QUERIES (KEY) ===': '---',
+    'max-width:768px': window.matchMedia('(max-width:768px)').matches,
+    'max-width:1024px': window.matchMedia('(max-width:1024px)').matches,
+    'min-width:1025px': window.matchMedia('(min-width:1025px)').matches,
+    '=== DETECTION ===': '---',
     'pointer:coarse': window.matchMedia('(pointer:coarse)').matches,
     'pointer:fine': window.matchMedia('(pointer:fine)').matches,
-    'max-width:768px': window.matchMedia('(max-width:768px)').matches,
-    'ontouchstart': 'ontouchstart' in window
+    'maxTouchPoints': navigator.maxTouchPoints,
+    'ontouchstart': 'ontouchstart' in window,
+    'platform': navigator.platform,
+    '=== USER AGENT ===': '---',
+    'UA (first 50)': navigator.userAgent.substring(0,50)
   };
-  window.ReactNativeWebView.postMessage(JSON.stringify(r));
+  var msg = '';
+  for (var k in r) {
+    msg += k + ': ' + r[k] + '\\n';
+  }
+  window.ReactNativeWebView.postMessage(msg);
 })();
   `;
 
@@ -271,12 +309,10 @@ export default function DeskBrowse() {
 
   const handleMessage = (event: any) => {
     try {
-      const data = JSON.parse(event.nativeEvent.data);
+      const data = event.nativeEvent.data;
       Alert.alert(
         'Desktop Spoofing Status',
-        Object.entries(data)
-          .map(([key, value]) => `${key}: ${value}`)
-          .join('\n'),
+        data,
         [{ text: 'OK' }]
       );
     } catch (error) {
