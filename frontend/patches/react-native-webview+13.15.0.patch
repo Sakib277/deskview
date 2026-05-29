@@ -2,13 +2,30 @@ diff --git a/node_modules/react-native-webview/android/src/main/java/com/reactna
 index 438ab6a..4077e9a 100644
 --- a/node_modules/react-native-webview/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewManagerImpl.kt
 +++ b/node_modules/react-native-webview/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewManagerImpl.kt
-@@ -83,6 +83,10 @@ class RNCWebViewManagerImpl(private val newArch: Boolean = false) {
+@@ -83,6 +83,27 @@ class RNCWebViewManagerImpl(private val newArch: Boolean = false) {
          settings.allowUniversalAccessFromFileURLs = false
          settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
          
 +        // DeskBrowse: Enable wide viewport for desktop experience
 +        settings.useWideViewPort = true
 +        settings.loadWithOverviewMode = true
++
++        // DeskBrowse: Native User-Agent Client Hints override.
++        // JavaScript cannot change the real Sec-CH-UA-Mobile / Sec-CH-UA-Platform
++        // request headers, so HRMS servers still see "mobile" and hide features.
++        // Setting UA metadata at the engine level fixes it on every request.
++        if (WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) {
++            try {
++                val uaMetadata = androidx.webkit.UserAgentMetadata.Builder()
++                    .setMobile(false)
++                    .setPlatform("Windows")
++                    .setPlatformVersion("15.0.0")
++                    .build()
++                WebSettingsCompat.setUserAgentMetadata(settings, uaMetadata)
++            } catch (e: Exception) {
++                Log.w("DeskBrowse", "UA metadata not set: " + e.message)
++            }
++        }
 +
          // Fixes broken full-screen modals/galleries due to body height being 0.
          webView.layoutParams = ViewGroup.LayoutParams(

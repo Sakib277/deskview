@@ -222,6 +222,69 @@ export default function DeskBrowse() {
 
   ${locationScript}
 
+  // ============================================================
+  // DeskBrowse Reveal Engine
+  // Many HRMS pages keep the clock-in / punch control in the DOM
+  // but hide or disable it on mobile (display:none, hidden attr,
+  // disabled attr, .mobile-hide classes, etc). This finds those
+  // controls by their text/label and force-shows + re-enables them.
+  // It only un-hides; it never hides anything.
+  // ============================================================
+  (function() {
+    var KW = /(clock\\s*-?\\s*(in|out))|punch|(check\\s*-?\\s*(in|out))|web\\s*clock|mark\\s+attendance|attendance/i;
+
+    function reveal(el) {
+      if (!el || !el.style) return;
+      try {
+        if (el.hasAttribute && el.hasAttribute('disabled')) el.removeAttribute('disabled');
+        if (el.hasAttribute && el.hasAttribute('hidden')) el.removeAttribute('hidden');
+        try { el.disabled = false; } catch (e) {}
+        if (el.getAttribute && el.getAttribute('aria-hidden') === 'true') el.setAttribute('aria-hidden', 'false');
+        var cs = window.getComputedStyle(el);
+        if (cs && cs.display === 'none') el.style.setProperty('display', 'inline-flex', 'important');
+        if (cs && cs.visibility === 'hidden') el.style.setProperty('visibility', 'visible', 'important');
+        if (cs && parseFloat(cs.opacity) === 0) el.style.setProperty('opacity', '1', 'important');
+        if (cs && cs.pointerEvents === 'none') el.style.setProperty('pointer-events', 'auto', 'important');
+      } catch (e) {}
+    }
+
+    function scan() {
+      try {
+        var nodes = document.querySelectorAll(
+          'button, a, [role="button"], input[type="button"], input[type="submit"], span, div, li'
+        );
+        for (var i = 0; i < nodes.length; i++) {
+          var el = nodes[i];
+          var label = (el.textContent || '') + ' ' +
+            ((el.getAttribute && (el.getAttribute('aria-label') || el.getAttribute('title'))) || '') + ' ' +
+            (el.value || '');
+          // Only target leaf-ish controls so we don't reveal whole containers.
+          if (KW.test(label) && el.children && el.children.length < 5) {
+            reveal(el);
+            var p = el;
+            for (var d = 0; d < 5 && p; d++) { reveal(p); p = p.parentElement; }
+          }
+        }
+      } catch (e) {}
+    }
+
+    function boot() {
+      scan();
+      var n = 0;
+      var iv = setInterval(function () { scan(); if (++n > 40) clearInterval(iv); }, 1500);
+      try {
+        new MutationObserver(function () { scan(); })
+          .observe(document.documentElement, { childList: true, subtree: true });
+      } catch (e) {}
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', boot);
+    } else {
+      boot();
+    }
+  })();
+
   true;
 })();
     `;
@@ -251,6 +314,22 @@ export default function DeskBrowse() {
     'maxTouchPoints': navigator.maxTouchPoints,
     'ontouchstart': 'ontouchstart' in window,
     'platform': navigator.platform,
+    '=== CLIENT HINTS ===': '---',
+    'uaData.mobile': (navigator.userAgentData ? navigator.userAgentData.mobile : 'n/a'),
+    'uaData.platform': (navigator.userAgentData ? navigator.userAgentData.platform : 'n/a'),
+    '=== CLOCK-IN CONTROLS ===': '---',
+    'candidates_found': (function(){
+      try {
+        var re = /(clock\\s*-?\\s*(in|out))|punch|(check\\s*-?\\s*(in|out))|web\\s*clock|attendance/i;
+        var n = document.querySelectorAll('button,a,[role="button"],input[type=button],input[type=submit]');
+        var c = 0, hidden = 0;
+        for (var i=0;i<n.length;i++){
+          var t = (n[i].textContent||'') + ' ' + (n[i].value||'') + ' ' + ((n[i].getAttribute&&n[i].getAttribute('aria-label'))||'');
+          if (re.test(t)){ c++; var cs=getComputedStyle(n[i]); if(cs.display==='none'||cs.visibility==='hidden'||n[i].disabled) hidden++; }
+        }
+        return c + ' (still hidden/disabled: ' + hidden + ')';
+      } catch(e){ return 'err:'+e.message; }
+    })(),
     '=== USER AGENT ===': '---',
     'UA (first 50)': navigator.userAgent.substring(0,50)
   };
